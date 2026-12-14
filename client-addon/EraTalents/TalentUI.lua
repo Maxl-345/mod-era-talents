@@ -37,10 +37,12 @@ local CHILD_W = SCROLL_W
 local CHILD_H = 455
 
 -- Talent grid: real 63px pitch (INITIAL_TALENT_OFFSET_X/Y = 35/20), ItemButton icon ~37.
-local BTN          = 37
-local COL_X0       = 35                  -- 4 cols of 63px pitch center in 296px (35px margins)
+local BTN          = 35
+local BTN_PAD      = (37 - BTN) / 2      -- mantiene el centro de cada icono donde estaba
+local COL_X0       = 35 + BTN_PAD        -- 4 cols of 63px pitch center in 296px (35px margins)
+-- local COL_X0       = 35                  -- 4 cols of 63px pitch center in 296px (35px margins)
 local COL_SPACING  = 63
-local ROW_Y0       = 20
+local ROW_Y0       = 20 + BTN_PAD
 local ROW_SPACING  = 63                  -- real row pitch (restored; no longer compressed)
 local VANILLA_MAX_TIER = 6   -- 0-indexed last row of the 7-tier Vanilla trees; floors the
                              -- dynamic scroll height so Vanilla stays at 455 (never shrinks).
@@ -136,12 +138,7 @@ local function BuildChrome(v)
   f:SetFrameStrata("HIGH")
   f:SetWidth(FRAME_W)
   f:SetHeight(FRAME_H)
-  f:SetPoint("CENTER")
-  f:EnableMouse(true)
-  f:SetMovable(true)
-  f:RegisterForDrag("LeftButton")
-  f:SetScript("OnDragStart", f.StartMoving)
-  f:SetScript("OnDragStop", f.StopMovingOrSizing)
+  f:EnableMouse(true)   -- ES-PANEL: sin posicion propia ni arrastre; la coloca el sistema de paneles
 
   -- Ornate frame chrome (real PaperDoll talent-frame border pieces).
   local chrome = {
@@ -176,7 +173,7 @@ local function BuildChrome(v)
 
   f.title = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
   f.title:SetPoint("TOP", 0, -18)
-  f.title:SetText("Talents")
+  f.title:SetText("Talentos")
 
   -- Close button: real anchor (CENTER relative to TOPRIGHT, offset -44,-25).
   local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
@@ -187,9 +184,9 @@ local function BuildChrome(v)
   -- no route to it. This reopens the stock frame on demand (ET.OpenStockTalents bypasses the era
   -- guard once); click the Pet side-tab there. Visibility is re-asserted in ET.Refresh.
   f.petTalents = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-  f.petTalents:SetWidth(82); f.petTalents:SetHeight(20)
+  f.petTalents:SetWidth(125); f.petTalents:SetHeight(20)
   f.petTalents:SetPoint("TOPRIGHT", f, "TOPRIGHT", -34, -44)   -- top-right slot (was the dev Reset button's)
-  f.petTalents:SetText("Pet Talents")
+  f.petTalents:SetText("Talentos de mascota")
   f.petTalents:SetScript("OnClick", function() if ET.OpenStockTalents then ET.OpenStockTalents() end end)
   if ET._classId ~= 3 then f.petTalents:Hide() end
 end
@@ -348,20 +345,20 @@ local function NodeTooltip(btn)
   local gid = node.grant and (node.grant[(rank > 0) and rank or 1] or node.grant[1])
   if gid and tonumber(gid) and tonumber(gid) >= 920000 then
     GameTooltip:SetHyperlink("spell:" .. gid)
-    GameTooltip:AddLine("Rank " .. rank .. "/" .. node.maxRank, 0.8, 0.8, 0.8)
+    GameTooltip:AddLine("Rango " .. rank .. "/" .. node.maxRank, 0.8, 0.8, 0.8)
     GameTooltip:Show()
     return
   end
 
   -- Passive/modifier talents (spellmods, stats, procs) keep the authored per-rank effect prose.
   GameTooltip:SetText(node.name, 1, 1, 1)
-  GameTooltip:AddLine("Rank " .. rank .. "/" .. node.maxRank, 0.8, 0.8, 0.8)
+  GameTooltip:AddLine("Rango " .. rank .. "/" .. node.maxRank, 0.8, 0.8, 0.8)
   local shown = (rank > 0) and rank or 1
   GameTooltip:AddLine(node.tooltip[shown] or "", 1, 0.82, 0, true)
   -- Read-only (inspect) views show the current rank only: no "Next rank", nothing to learn.
-  if not v.readOnly and rank < node.maxRank then
+  if not v.readOnly and rank > 0 and rank < node.maxRank then  -- ES-NEXT
     GameTooltip:AddLine(" ")
-    GameTooltip:AddLine("Next rank:", 0.6, 0.6, 0.6)
+    GameTooltip:AddLine("Rango siguiente:", 0.6, 0.6, 0.6)
     GameTooltip:AddLine(node.tooltip[rank + 1] or "", 0.3, 1, 0.3, true)
   end
   GameTooltip:Show()
@@ -377,7 +374,7 @@ local function OnNodeClick(btn)
   local rank = v.state.ranks[node.id] or 0
   if rank >= node.maxRank then return end
   if (v.state.availPts or 0) < 1 then
-    UIErrorsFrame:AddMessage("Not enough talent points.", 1, 0.2, 0.2, 1, 3)
+    UIErrorsFrame:AddMessage("No tienes suficientes puntos de talento", 1, 0.2, 0.2, 1, 3)
     return
   end
   ET.Learn(node.id)     -- server validates; UI updates when the SYNC arrives
@@ -419,10 +416,16 @@ local function EnsureButtons(v, tree)
       -- Rank plate (real TalentFrame-RankBorder) at bottom-right with the current rank.
       b.rankBorder = b:CreateTexture(nil, "OVERLAY")
       b.rankBorder:SetTexture("Interface\\TalentFrame\\TalentFrame-RankBorder")
-      b.rankBorder:SetWidth(28); b.rankBorder:SetHeight(28)
+      b.rankBorder:SetWidth(28); b.rankBorder:SetHeight(28)  -- ES-RANK
       b.rankBorder:SetPoint("CENTER", b, "BOTTOMRIGHT", -2, 2)
       b.rank = b:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+      do local fnt = b.rank:GetFont(); if fnt then b.rank:SetFont(fnt, 10, "OUTLINE") end end  -- ES-RANK
       b.rank:SetPoint("CENTER", b.rankBorder, "CENTER", 0, 0)
+
+      -- >>> MODIFICACIÓN AQUÍ: Forzar tamaño 10 y añadir contorno <<<
+      local currentFont, _, currentFlags = b.rank:GetFont()
+      -- "OUTLINE" añade el contorno negro estándar de la interfaz de WoW
+      b.rank:SetFont(currentFont, 10.5, "OUTLINE") 
 
       b.node = node
       b.view = v
@@ -447,20 +450,24 @@ local function RenderButtons(v, tree)
     local rank = v.state.ranks[node.id] or 0
     if node.tab == v.activeTab then
       b:Show()
-      b.rank:SetText(rank .. "/" .. node.maxRank)
+      -- ES-NUM-BEGIN: solo el rango actual; colores al estilo de la ventana original
+      b.rank:SetText(tostring(rank))
       local icon = b:GetNormalTexture()
-      -- Mirror the real tree's state colouring (no glow box): trained/maxed = full colour + green
-      -- rank, reachable-but-empty = full colour + white rank, locked tier/prereq = greyed + dim rank.
-      if rank > 0 then
-        if icon then icon:SetDesaturated(nil) end
-        b.rank:SetTextColor(0.1, 1, 0.1)          -- has points (incl. maxed): green
-      elseif NodeAvailable(v, node) then
-        if icon then icon:SetDesaturated(nil) end
-        b.rank:SetTextColor(1, 1, 1)              -- reachable now: full colour, white rank
-      else
-        if icon then icon:SetDesaturated(1) end
-        b.rank:SetTextColor(0.5, 0.5, 0.5)        -- locked: greyed out
+      local hayPuntos = (v.state.availPts or 0) > 0
+      local gris, verRango = false, true
+      local nr, ng, nb = 0.1, 1, 0.1                      -- numero: verde
+      local ar, ag, ab = 0.8, 0.8, 0.85                    -- anillo: plata
+      if rank >= node.maxRank then                        -- rango maximo: numero y anillo dorados
+        nr, ng, nb, ar, ag, ab = 1, 0.82, 0, 1, 0.82, 0
+      elseif rank == 0 and (not NodeAvailable(v, node) or not hayPuntos) then   -- bloqueado o sin puntos: gris, sin numero
+        gris, verRango = true, false
+        ar, ag, ab = 0.45, 0.45, 0.45                    -- anillo apagado
       end
+      b.rank:SetTextColor(nr, ng, nb)
+      if icon then icon:SetDesaturated(gris and 1 or nil) end
+      if b.slot then b.slot:SetVertexColor(ar, ag, ab) end
+      if verRango then b.rank:Show(); b.rankBorder:Show() else b.rank:Hide(); b.rankBorder:Hide() end
+      -- ES-NUM-END
     else
       b:Hide()
     end
@@ -558,12 +565,12 @@ end
 local function UpdateFooter(v, tree)
   local f = v.frame
   local pts = ET.SpecPoints(tree, v.state.ranks)
-  local tabName = (tree.tabs[v.activeTab] and tree.tabs[v.activeTab].name) or "Talents"
-  f.footerSpent:SetText(tabName .. " Talents: " .. (pts[v.activeTab] or 0))
+  local tabName = (tree.tabs[v.activeTab] and tree.tabs[v.activeTab].name) or "Talentos"
+  f.footerSpent:SetText("Talentos de " .. tabName .. ": " .. (pts[v.activeTab] or 0))
   if v.readOnly then
     f.footerUnspent:SetText(pts[1] .. "/" .. pts[2] .. "/" .. pts[3])
   else
-    f.footerUnspent:SetText("Unspent Talents: " .. (v.state.availPts or 0))
+    f.footerUnspent:SetText("Puntos de talento sin gastar: " .. (v.state.availPts or 0))
   end
 end
 
@@ -624,6 +631,8 @@ local function OwnView()
     ET.ownView = ET.NewTreeView({ name = "EraTalentFrame", chrome = true, tabStyle = "bottom",
                                   readOnly = false, defaultTab = 2 })
     ET.frame = ET.ownView.frame
+    -- ES-PANEL: la ventana pasa a ser un panel de la interfaz (se apila y se cierra con Esc)
+    if UIPanelWindows then UIPanelWindows["EraTalentFrame"] = { area = "left", pushable = 6, whileDead = 1 } end
   end
   return ET.ownView
 end
@@ -645,7 +654,12 @@ end
 
 function ET.TogglePanel()
   OwnView()
-  if ET.frame:IsShown() then ET.frame:Hide() else ET.frame:Show(); ET.Refresh() end
+  if ET.frame:IsShown() then
+    if HideUIPanel then HideUIPanel(ET.frame) else ET.frame:Hide() end
+  else
+    if ShowUIPanel then ShowUIPanel(ET.frame) else ET.frame:Show() end
+    ET.Refresh()
+  end
 end
 
 -- WoW 3.3.5a's UnitClass returns only (localizedName, classToken) -- the numeric classID as a THIRD

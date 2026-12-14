@@ -86,7 +86,7 @@ end
 -- before we Show; ShowUIPanel fires OnShow synchronously too, so the spec tabs are populated.
 function ET.OpenStockTalents()
   if not UnitExists("pet") then
-    DEFAULT_CHAT_FRAME:AddMessage("|cffffd000EraTalents:|r summon a pet to view its talent tree.")
+    DEFAULT_CHAT_FRAME:AddMessage("|cffffd000EraTalents:|r invoca a tu mascota para ver su árbol de talentos.")
     return
   end
   ET._allowStock = true

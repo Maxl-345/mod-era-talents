@@ -1,6 +1,7 @@
 ## Interface: 30300
 ## Title: EraTalents
 ## Notes: Era-authentic talent panel for era-wow characters
+## Notes-esES: Panel de talentos fiel a cada era para personajes de era-wow
 ## Author: era-wow
 ## Version: 0.1
 data\generated\MageVanilla.lua

@@ -24,6 +24,13 @@
 EraTalents = EraTalents or {}
 local ET = EraTalents
 
+-- ES-ALIAS-BEGIN (nombre en español -> clave inglesa de los datos)
+ET.CastNameAlias = {
+  ["Corrupción"] = "Corruption",
+  ["NombreES"] = "NombreEN",
+}
+-- ES-ALIAS-END
+
 -- ---------------------------------------------------------------------------
 -- Pure helpers (headless-testable: client-addon/tests/test_tooltip.lua).
 -- ---------------------------------------------------------------------------
@@ -63,12 +70,30 @@ end
 -- Era base-cast override (generated castTimeBase). It does NOT read the base out of the line — the
 -- line is WRONG by definition — it recomputes from baseMs + the learned castTime mods, matching
 -- both an "Instant..." line and a "X sec cast" line (idempotent re-fires).
+-- ES-CAST-PATCH: usa las frases localizadas del cliente (SPELL_CAST_TIME_SEC / _INSTANT).
+-- Sin cliente (pruebas) esas globales no existen y se usan las inglesas de siempre.
+local function EscapePattern(s)
+  return (string.gsub(s, "[%^%$%(%)%%%.%[%]%*%+%-%?]", "%%%0"))
+end
+
+-- "%.3g s para lanzar" -> "^([%d%.,]+) s para lanzar$"
+local function CastSecPattern(fmt)
+  local s, e = string.find(fmt, "%.3g", 1, true)
+  if not s then return nil end
+  return "^" .. EscapePattern(string.sub(fmt, 1, s - 1)) .. "([%d%.,]+)" .. EscapePattern(string.sub(fmt, e + 1)) .. "$"
+end
+
 function ET.RewriteCastBase(text, baseMs, flat, pct)
   if not text then return nil end
-  if not (string.match(text, "^([%d%.]+)%s+sec cast$") or string.match(text, "^Instant")) then return nil end
+  local secFmt = SPELL_CAST_TIME_SEC or "%.3g sec cast"
+  local instant = SPELL_CAST_TIME_INSTANT or "Instant"
+  local secPat = CastSecPattern(secFmt)
+  local isSec = secPat and string.match(text, secPat)
+  local isInstant = string.sub(text, 1, string.len(instant)) == instant
+  if not (isSec or isInstant) then return nil end
   local newSecs = (baseMs / 1000) * (pct or 1) + (flat or 0) / 1000
-  if newSecs <= 0 then return "Instant" end
-  return ET.FormatSecs(newSecs) .. " sec cast"
+  if newSecs <= 0 then return instant end
+  return string.format(secFmt, newSecs)
 end
 
 -- ---------------------------------------------------------------------------
@@ -92,12 +117,13 @@ function ET.ApplyToTooltip(tooltip)
   if not name then return end
   local titleFS = _G[name .. "TextLeft1"]
   local spellName = titleFS and titleFS:GetText()
-  local baseMs = spellName and tree.castTimeBase and tree.castTimeBase[spellName]
+  local spellKey = spellName and ((ET.CastNameAlias and ET.CastNameAlias[spellName]) or spellName)
+  local baseMs = spellKey and tree.castTimeBase and tree.castTimeBase[spellKey]
   if not baseMs then return end
 
   -- The learned castTime mods for this spell (e.g. Improved Corruption); native client mods can't
   -- render against the wrong DBC base, so the override folds them in itself.
-  local flat, pct = ET.AggregateAttr(ET.state, tree.spellMods and tree.spellMods[spellName], "castTime")
+  local flat, pct = ET.AggregateAttr(ET.state, tree.spellMods and tree.spellMods[spellKey], "castTime")
 
   -- The cast line sits on the LEFT (rarely RIGHT); RewriteCastBase only matches cast-line text, so
   -- trying every line on both sides is safe. Idempotent: recomputes from baseMs every fire.

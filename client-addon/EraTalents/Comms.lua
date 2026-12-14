@@ -77,9 +77,9 @@ function ET.CheckGeneration(serverStamp)
   ET.state.clientGen = clientStamp
   if clientStamp ~= serverStamp then
     local msg = string.format(
-      "|cffff2020EraTalents: your client patch is generation %s but the server is %s. " ..
-      "Replace Data/patch-V.mpq with the current one and restart the game.|r",
-      clientStamp or "MISSING", serverStamp)
+      "|cffff2020EraTalents: el parche de tu cliente es de la generación %s, pero el servidor usa la %s. " ..
+      "Sustituye Data/patch-V.mpq por el actual y reinicia el juego.|r",
+      clientStamp or "AUSENTE", serverStamp)
     if DEFAULT_CHAT_FRAME then DEFAULT_CHAT_FRAME:AddMessage(msg) end
   end
 end
