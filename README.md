@@ -1,5 +1,7 @@
 # mod-era-talents
 
+That`s my own fork of lathcf's azerothcore-mod-era-talents, all credits to him for creating this awesome module. I'm working on translating everything to my mother language (spanish) and modifying the client add-on behaviour to make it look more like a real talent window.
+
 ## AzerothCore Module
 
 **Era-authentic talent trees for characters progressing through the expansions.** While a
